@@ -8,10 +8,42 @@ static class Program
 {
     // Heart implicit curve: points where f(x, y) <= 0 lie inside the heart.
     //   (x^2 + y^2 - 1)^3 - x^2 * y^3 = 0
+    // y = -1 is the bottom point, y = +1 area holds the two top bumps.
     static bool InsideHeart(double x, double y)
     {
         double a = x * x + y * y - 1.0;
         return a * a * a - x * x * y * y * y <= 0.0;
+    }
+
+    // A simple model of a real heartbeat (~60 bpm):
+    //   Diastole  (~60% of a beat): slow relaxation / filling — heart gets bigger slowly
+    //   Systole   (~25% of a beat): quick contraction        — heart snaps smaller
+    //   Pause     (~15% of a beat): brief rest at smallest   — still, then repeats
+    // Higher pulse value => heart drawn bigger on screen.
+    static double PulseAt(double time)
+    {
+        const double minPulse = 0.55; // smallest (contracted)
+        const double maxPulse = 0.85; // biggest (relaxed) — ~10% below the old 0.95 peak
+        const double period = 1.0;    // seconds per beat (~60 beats per minute)
+
+        double phase = (time % period) / period; // 0 .. 1 within a beat
+
+        if (phase < 0.60)
+        {
+            // Diastole: slow ease-out rise from small to big.
+            double t = phase / 0.60;
+            double ease = 1.0 - Math.Pow(1.0 - t, 3.0);
+            return minPulse + (maxPulse - minPulse) * ease;
+        }
+        if (phase < 0.85)
+        {
+            // Systole: quick ease-in snap from big back to small.
+            double t = (phase - 0.60) / 0.25;
+            double ease = t * t;
+            return maxPulse + (minPulse - maxPulse) * ease;
+        }
+        // Pause at minimum between beats.
+        return minPulse;
     }
 
     static int SafeWindowWidth()
@@ -32,7 +64,6 @@ static class Program
         catch { /* no real console (e.g. piped output) */ }
         Console.OutputEncoding = Encoding.UTF8;
 
-        // Give the user a moment to read the hint before the animation starts.
         Console.WriteLine("Pulsating Heart — press any key to stop");
         Thread.Sleep(700);
 
@@ -42,17 +73,17 @@ static class Program
         while (!KeyAvailableSafe())
         {
             DrawFrame(time);
-            time += 0.10;
-            Thread.Sleep(40); // ~25 frames per second
+            time += 0.10; // 40 ms per frame => ~25 fps
+            Thread.Sleep(40);
         }
 
-        // Consume the key so it doesn't leak to the shell.
-        if (Console.KeyAvailable)
+        if (KeyAvailableSafe())
         {
             Console.ReadKey(true);
         }
 
-        Console.CursorVisible = true;
+        try { Console.CursorVisible = true; }
+        catch { /* no real console */ }
         Console.Clear();
         Console.WriteLine("Thanks for watching!");
     }
@@ -60,7 +91,7 @@ static class Program
     static bool KeyAvailableSafe()
     {
         try { return Console.KeyAvailable; }
-        catch { /* no real console or input redirected: treat as no key pressed */ return false; }
+        catch { /* no real console or input redirected */ return false; }
     }
 
     static void DrawFrame(double time)
@@ -70,9 +101,7 @@ static class Program
         int centerX = width / 2;
         int centerY = height / 2;
 
-        // Pulsating size: oscillates between roughly 0.55 and 0.95.
-        // Larger value => smaller normalized coords => heart fills more of the screen.
-        double pulse = 0.75 + 0.20 * Math.Sin(time);
+        double pulse = PulseAt(time);
 
         // Console characters are taller than they are wide, so stretch X to
         // keep the heart from looking vertically squashed.
@@ -82,7 +111,9 @@ static class Program
 
         for (int row = 0; row < height; row++)
         {
-            double y = (row - centerY) / (height * 0.45 * pulse);
+            // Flip y so the two top bumps appear at the top of the screen and
+            // the bottom point appears at the bottom (right-side up).
+            double y = (centerY - row) / (height * 0.45 * pulse);
             for (int col = 0; col < width; col++)
             {
                 double x = (col - centerX) * aspect / (width * 0.45 * pulse);
