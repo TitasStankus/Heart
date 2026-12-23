@@ -23,7 +23,7 @@ static class Program
     static double PulseAt(double time)
     {
         const double minPulse = 0.55; // smallest (contracted)
-        const double maxPulse = 0.85; // biggest (relaxed) — ~10% below the old 0.95 peak
+        const double maxPulse = 0.80; // biggest (relaxed) — leaves headroom so the heart isn't cut off
         const double period = 1.0;    // seconds per beat (~60 beats per minute)
 
         double phase = (time % period) / period; // 0 .. 1 within a beat
@@ -107,17 +107,25 @@ static class Program
         // keep the heart from looking vertically squashed.
         const double aspect = 2.1;
 
+        // Vertical scale: smaller => more headroom around the heart.
+        // The implicit heart spans roughly y in [-1, +1.3], whose middle sits
+        // slightly above y = 0, so we add HEART_CENTER_Y to place its bulk at
+        // the screen's vertical middle instead of riding the top edge.
+        const double verticalScale = 0.42;
+        const double heartCenterY = 0.15;
+
         var sb = new StringBuilder(width * (height + 1));
 
         for (int row = 0; row < height; row++)
         {
             // Flip y so the two top bumps appear at the top of the screen and
             // the bottom point appears at the bottom (right-side up).
-            double y = (centerY - row) / (height * 0.45 * pulse);
+            double y = (centerY - row) / (height * verticalScale * pulse) + heartCenterY;
             for (int col = 0; col < width; col++)
             {
-                double x = (col - centerX) * aspect / (width * 0.45 * pulse);
-                sb.Append(InsideHeart(x, y) ? '♥' : ' ');
+                double x = (col - centerX) * aspect / (width * verticalScale * pulse);
+                // U+2588 FULL BLOCK fills each cell completely (no gaps).
+                sb.Append(InsideHeart(x, y) ? '\u2588' : ' ');
             }
             sb.Append('\n');
         }
