@@ -9,6 +9,7 @@ equation) that beats in time with a realistic heartbeat rhythm.
 - **Header stays visible** — the BPM and instructions never get overwritten
 - **Realistic heartbeat pulse** – diastole (slow fill 60%) → systole (quick snap 25%) → pause (15%)
 - **Color cycling** – red → green → blue → red over the beat cycle
+- **Interactive BPM control** – press ↑ to increase, ↓ to decrease (5 BPM steps, 40-120 BPM range)
 - **Configurable BPM** – `HeartApp.exe 80` runs at 80 BPM (default 60)
 - **ASCII fallback** – automatically uses `##` if Unicode full block isn't supported
 - **Self-centering** – the heart stays centered on any terminal size
@@ -19,7 +20,7 @@ equation) that beats in time with a realistic heartbeat rhythm.
 # Default 60 BPM
 HeartApp.exe
 
-# Faster heartbeat (80 BPM)
+# Custom BPM: faster heartbeat
 HeartApp.exe 80
 
 # Help
@@ -28,23 +29,29 @@ HeartApp.exe --help
 
 Or just **double-click `run.bat`** to build and run.
 
+### Keyboard Controls
+
+- **↑ (Up Arrow)** — Increase BPM by 5 (max 120)
+- **↓ (Down Arrow)** — Decrease BPM by 5 (min 40)
+- **Any other key** — Stop the animation
+
 ## Screenshot
 
 ```
-Pulsating Heart — 60 BPM — press any key to stop
+Pulsating Heart — 60 BPM — ↑ to increase, ↓ to decrease — any key to stop
 
                                                                                 
                                                                                 
                                                                                 
                                    ####       ####                                
-                                ################ ################                
-                              ######################################              
-                              ######################################              
-                             ##########################################             
-                             ##########################################             
-                            ##############################################          
-                             ##############################                 
-                              ##########################                 
+                              ################ ################                  
+                            ######################################                
+                            ######################################                
+                           ##########################################               
+                           ##########################################               
+                          ##############################################            
+                           ##############################                 
+                            ##########################                 
                                  ##################                   
                                    ##########                     
                                      ##

@@ -6,9 +6,6 @@ namespace HeartApp;
 
 static class Program
 {
-    // Heart implicit curve: points where f(x, y) <= 0 lie inside the heart.
-    //   (x^2 + y^2 - 1)^3 - x^2 * y^3 = 0
-    // y = -1 is the bottom point, y = +1 area holds the two top bumps.
     static bool InsideHeart(double x, double y)
     {
         double a = x * x + y * y - 1.0;
@@ -17,31 +14,27 @@ static class Program
 
     static double PulseAt(double time, double bpm)
     {
-        const double minPulse = 0.55; // smallest (contracted)
-        const double maxPulse = 0.75; // biggest (relaxed) — smaller than 0.80 so the heart never hits the header line at row 0
-        double period = 60.0 / bpm;   // seconds per beat
+        const double minPulse = 0.55;
+        const double maxPulse = 0.75;
+        double period = 60.0 / bpm;
 
-        double phase = (time % period) / period; // 0 .. 1 within a beat
+        double phase = (time % period) / period;
 
         if (phase < 0.60)
         {
-            // Diastole: slow ease-out rise from small to big.
             double t = phase / 0.60;
             double ease = 1.0 - Math.Pow(1.0 - t, 3.0);
             return minPulse + (maxPulse - minPulse) * ease;
         }
         if (phase < 0.85)
         {
-            // Systole: quick ease-in snap from big back to small.
             double t = (phase - 0.60) / 0.25;
             double ease = t * t;
             return maxPulse + (minPulse - maxPulse) * ease;
         }
-        // Pause at minimum between beats.
         return minPulse;
     }
 
-    // Color cycles through the beat phases: red (full) → green → blue → red.
     static ConsoleColor ColorAtPhase(double phase)
     {
         if (phase < 0.333) return ConsoleColor.Red;
@@ -61,7 +54,6 @@ static class Program
         catch { return 25; }
     }
 
-    // Detect if the full block character is supported.
     static bool SupportsFullBlock()
     {
         try
@@ -77,114 +69,123 @@ static class Program
 
     static string FillChar() => SupportsFullBlock() ? "\u2588" : "##";
 
-    static void Main(string[] args)
-    {
-        double bpm = 60.0; // default beats per minute
-        if (args.Length > 0 && (args[0].StartsWith("-h") || args[0].StartsWith("--help")))
-        {
-            Console.WriteLine("Usage: HeartApp.exe [bpm]");
-            Console.WriteLine("  bpm  - optional beat duration in beats per minute (default 60)");
-            Console.WriteLine("         Example: HeartApp.exe 80  for a faster heartbeat");
-            return;
-        }
-        if (args.Length > 0 && double.TryParse(args[0], out double parsedBpm) && parsedBpm > 0)
-        {
-            bpm = parsedBpm;
-        }
-
-        try { Console.CursorVisible = false; }
-        catch { /* no real console */ }
-        Console.OutputEncoding = Encoding.UTF8;
-
-        // Give user a moment to see the first frame.
-        // Header is printed by DrawFrame.
-        Thread.Sleep(100);
-
-        double time = 0.0;
-        string fill = FillChar();
-
-        // Run until any key is pressed.
-        while (!KeyAvailableSafe())
-        {
-            DrawFrame(time, bpm, fill);
-            time += 0.10; // 40 ms per frame => ~25 fps
-            Thread.Sleep(40);
-        }
-
-        if (KeyAvailableSafe())
-        {
-            Console.ReadKey(true);
-        }
-
-        try { Console.CursorVisible = true; }
-        catch { /* no real console */ }
-        Console.Clear();
-        Console.WriteLine("Thanks for watching!");
-    }
-
-    static bool KeyAvailableSafe()
+    // Safely check if a key is available (throws when input is redirected).
+    // Returns true if a key is pressed, false otherwise or if redirected.
+    static bool IsKeyPressed()
     {
         try { return Console.KeyAvailable; }
         catch { return false; }
     }
 
-    static void DrawFrame(double time, double bpm, string fill)
+    // Read a key safely (throws when input is redirected).
+    // Returns the key, or a default ConsoleKeyInfo if redirected.
+    static ConsoleKeyInfo ReadKeyNonRedirected()
+    {
+        try { return Console.ReadKey(true); }
+        catch { return default(ConsoleKeyInfo); }
+    }
+
+    public static void Main(string[] args)
+    {
+        double bpm = 60.0;
+        const double minBpm = 40.0;
+        const double maxBpm = 120.0;
+
+        try { Console.CursorVisible = false; }
+        catch { }
+        Console.OutputEncoding = Encoding.UTF8;
+
+        // Print header once.
+        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+        Thread.Sleep(700);
+
+        double time = 0.0;
+        string fill = FillChar();
+
+        // Reserve rows 0-1 for header, draw heart starting at row 2.
+        const int headerRows = 2;
+
+        // Main animation loop - continues until any key is pressed.
+        while (!IsKeyPressed())
+        {
+            DrawFrame(time, bpm, fill, headerRows);
+
+            // Check for arrow keys to adjust BPM.
+            if (IsKeyPressed())
+            {
+                var key = ReadKeyNonRedirected();
+                if (key.Key != ConsoleKey.None)
+                {
+                    if (key.Key == ConsoleKey.UpArrow && bpm < maxBpm)
+                    {
+                        bpm = Math.Min(maxBpm, bpm + 5);
+                        Console.SetCursorPosition(0, 0);
+                        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                        Thread.Sleep(500); // Debounce
+                    }
+                    else if (key.Key == ConsoleKey.DownArrow && bpm > minBpm)
+                    {
+                        bpm = Math.Max(minBpm, bpm - 5);
+                        Console.SetCursorPosition(0, 0);
+                        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                        Thread.Sleep(500); // Debounce
+                    }
+                }
+            }
+
+            time += 0.10;
+            Thread.Sleep(40);
+        }
+
+        // Consume the stopping key (any non-arrow key stops the app).
+        if (IsKeyPressed())
+        {
+            var key = ReadKeyNonRedirected();
+            // Key already consumed if it was an arrow key.
+        }
+
+        try { Console.CursorVisible = true; }
+        catch { }
+        Console.Clear();
+        Console.WriteLine("Thanks for watching!");
+    }
+
+    static void DrawFrame(double time, double bpm, string fill, int headerRows)
     {
         int width = SafeWindowWidth();
         int height = SafeWindowHeight();
         int centerX = width / 2;
-        int centerY = height / 2;
+        int drawHeight = height - headerRows;
 
         double pulse = PulseAt(time, bpm);
-
-        // Calculate phase for color cycling.
         double phase = (time % (60.0 / bpm)) / (60.0 / bpm);
 
-        // Console characters are taller than they are wide, so stretch X to
-        // keep the heart from looking vertically squashed.
         const double aspect = 2.1;
-
-        // Vertical scale: smaller => more headroom around the heart.
         const double verticalScale = 0.42;
         const double heartCenterY = 0.15;
 
-        // Build heart for (height - 1) rows to leave room for the header.
-        // The center of the heart (in math space) should map to screen row 1.
-        var sb = new StringBuilder(width * height);
-        int drawHeight = height - 1;
+        var sb = new StringBuilder(width * drawHeight);
 
         for (int row = 0; row < drawHeight; row++)
         {
-            // Map screen rows (1 to height-1) to math Y coordinates.
-            // Row 0 is reserved for header; heart starts at row 1.
-            // centerY is now relative to the available drawing area.
             double y = (drawHeight / 2.0 - row) / (drawHeight * verticalScale * pulse) + heartCenterY;
             for (int col = 0; col < width; col++)
             {
                 double x = (col - centerX) * aspect / (width * verticalScale * pulse);
-                if (InsideHeart(x, y))
-                {
-                    sb.Append(fill);
-                }
-                else
-                {
-                    sb.Append(' ');
-                }
+                sb.Append(InsideHeart(x, y) ? fill : ' ');
             }
             sb.Append('\n');
         }
 
         try
         {
-            // Position cursor at row 0, clear entire screen, re-print header,
-            // then draw heart starting at row 1.
-            Console.Write("\x1b[H");    // Cursor to row 0
-            Console.Write("\x1b[2J");   // Clear entire screen
-            Console.WriteLine($"Pulsating Heart — {bpm} BPM — press any key to stop");
+            // Clear from cursor position to end of screen.
+            Console.SetCursorPosition(0, headerRows);
+            Console.Write("\x1b[J");       // Clear from current position to end of screen
             Console.ForegroundColor = ColorAtPhase(phase);
             Console.Write(sb.ToString());
             Console.ResetColor();
         }
-        catch { /* no real console */ }
+        catch { }
     }
 }
