@@ -15,16 +15,11 @@ static class Program
         return a * a * a - x * x * y * y * y <= 0.0;
     }
 
-    // A simple model of a real heartbeat (~60 bpm):
-    //   Diastole  (~60% of a beat): slow relaxation / filling — heart gets bigger slowly
-    //   Systole   (~25% of a beat): quick contraction        — heart snaps smaller
-    //   Pause     (~15% of a beat): brief rest at smallest   — still, then repeats
-    // Higher pulse value => heart drawn bigger on screen.
-    static double PulseAt(double time)
+    static double PulseAt(double time, double bpm)
     {
         const double minPulse = 0.55; // smallest (contracted)
-        const double maxPulse = 0.80; // biggest (relaxed) — leaves headroom so the heart isn't cut off
-        const double period = 1.0;    // seconds per beat (~60 beats per minute)
+        const double maxPulse = 0.80; // biggest (relaxed) — leaves headroom
+        double period = 60.0 / bpm;   // seconds per beat
 
         double phase = (time % period) / period; // 0 .. 1 within a beat
 
@@ -46,6 +41,14 @@ static class Program
         return minPulse;
     }
 
+    // Color cycles through the beat phases: red (full) → green → blue → red.
+    static ConsoleColor ColorAtPhase(double phase)
+    {
+        if (phase < 0.333) return ConsoleColor.Red;
+        if (phase < 0.666) return ConsoleColor.Green;
+        return ConsoleColor.Blue;
+    }
+
     static int SafeWindowWidth()
     {
         try { return Console.WindowWidth; }
@@ -58,21 +61,52 @@ static class Program
         catch { return 25; }
     }
 
-    static void Main()
+    // Detect if the full block character is supported.
+    static bool SupportsFullBlock()
     {
+        try
+        {
+            // Quick capability check: write a block in a temp position.
+            int oldX = Console.CursorLeft;
+            int oldY = Console.CursorTop;
+            Console.Write('\u2588');
+            Console.SetCursorPosition(oldX, oldY);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    static string FillChar() => SupportsFullBlock() ? "\u2588" : "##";
+
+    static void Main(string[] args)
+    {
+        double bpm = 60.0; // default beats per minute
+        if (args.Length > 0 && (args[0].StartsWith("-h") || args[0].StartsWith("--help")))
+        {
+            Console.WriteLine("Usage: HeartApp.exe [bpm]");
+            Console.WriteLine("  bpm  - optional beat duration in beats per minute (default 60)");
+            Console.WriteLine("         Example: HeartApp.exe 80  for a faster heartbeat");
+            return;
+        }
+        if (args.Length > 0 && double.TryParse(args[0], out double parsedBpm) && parsedBpm > 0)
+        {
+            bpm = parsedBpm;
+        }
+
         try { Console.CursorVisible = false; }
-        catch { /* no real console (e.g. piped output) */ }
+        catch { /* no real console */ }
         Console.OutputEncoding = Encoding.UTF8;
 
-        Console.WriteLine("Pulsating Heart — press any key to stop");
+        Console.WriteLine($"Pulsating Heart — {bpm} BPM — press any key to stop");
         Thread.Sleep(700);
 
         double time = 0.0;
+        string fill = FillChar();
 
         // Run until any key is pressed.
         while (!KeyAvailableSafe())
         {
-            DrawFrame(time);
+            DrawFrame(time, bpm, fill);
             time += 0.10; // 40 ms per frame => ~25 fps
             Thread.Sleep(40);
         }
@@ -91,26 +125,26 @@ static class Program
     static bool KeyAvailableSafe()
     {
         try { return Console.KeyAvailable; }
-        catch { /* no real console or input redirected */ return false; }
+        catch { return false; }
     }
 
-    static void DrawFrame(double time)
+    static void DrawFrame(double time, double bpm, string fill)
     {
         int width = SafeWindowWidth();
         int height = SafeWindowHeight();
         int centerX = width / 2;
         int centerY = height / 2;
 
-        double pulse = PulseAt(time);
+        double pulse = PulseAt(time, bpm);
+
+        // Calculate phase for color cycling.
+        double phase = (time % (60.0 / bpm)) / (60.0 / bpm);
 
         // Console characters are taller than they are wide, so stretch X to
         // keep the heart from looking vertically squashed.
         const double aspect = 2.1;
 
         // Vertical scale: smaller => more headroom around the heart.
-        // The implicit heart spans roughly y in [-1, +1.3], whose middle sits
-        // slightly above y = 0, so we add HEART_CENTER_Y to place its bulk at
-        // the screen's vertical middle instead of riding the top edge.
         const double verticalScale = 0.42;
         const double heartCenterY = 0.15;
 
@@ -118,24 +152,26 @@ static class Program
 
         for (int row = 0; row < height; row++)
         {
-            // Flip y so the two top bumps appear at the top of the screen and
-            // the bottom point appears at the bottom (right-side up).
             double y = (centerY - row) / (height * verticalScale * pulse) + heartCenterY;
             for (int col = 0; col < width; col++)
             {
                 double x = (col - centerX) * aspect / (width * verticalScale * pulse);
-                // U+2588 FULL BLOCK fills each cell completely (no gaps).
-                sb.Append(InsideHeart(x, y) ? '\u2588' : ' ');
+                if (InsideHeart(x, y))
+                {
+                    sb.Append(fill);
+                }
+                else
+                {
+                    sb.Append(' ');
+                }
             }
             sb.Append('\n');
         }
 
-        // Move cursor to home instead of Console.Clear() to avoid flicker,
-        // then redraw the whole viewport.
         try
         {
             Console.Write("\x1b[H");
-            Console.ForegroundColor = ConsoleColor.Red;
+            Console.ForegroundColor = ColorAtPhase(phase);
             Console.Write(sb.ToString());
             Console.ResetColor();
         }
