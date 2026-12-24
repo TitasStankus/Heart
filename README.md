@@ -33,12 +33,13 @@ Or just **double-click `run.bat`** to build and run.
 
 - **↑ (Up Arrow)** — Increase BPM by 5 (max 120)
 - **↓ (Down Arrow)** — Decrease BPM by 5 (min 40)
+- **SPACE** — Pause / resume the animation
 - **Any other key** — Stop the animation
 
 ## Screenshot
 
 ```
-Pulsating Heart — 60 BPM — ↑ to increase, ↓ to decrease — any key to stop
+Pulsating Heart — 60 BPM — SPACE pause/resume — any key to stop
 
                                                                                 
                                                                                 

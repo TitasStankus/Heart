@@ -105,15 +105,16 @@ static class Program
         // Reserve rows 0-1 for header, draw heart starting at row 2.
         const int headerRows = 2;
 
-        // Flag to know when to exit the loop.
+        // State flags
         bool shouldExit = false;
+        bool isPaused = false;
 
         // Main animation loop - continues until any key is pressed.
         while (!shouldExit)
         {
-            DrawFrame(time, bpm, fill, headerRows);
+            if (!isPaused) DrawFrame(time, bpm, fill, headerRows);
 
-            // Check for arrow keys to adjust BPM or exit key.
+            // Check for keys to adjust BPM, pause, or exit.
             if (IsKeyPressed())
             {
                 var key = ReadKeyNonRedirected();
@@ -126,7 +127,7 @@ static class Program
                             {
                                 bpm = Math.Min(maxBpm, bpm + 5);
                                 Console.SetCursorPosition(0, 0);
-                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
                                 Thread.Sleep(500); // Debounce
                             }
                             break;
@@ -135,8 +136,21 @@ static class Program
                             {
                                 bpm = Math.Max(minBpm, bpm - 5);
                                 Console.SetCursorPosition(0, 0);
-                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
                                 Thread.Sleep(500); // Debounce
+                            }
+                            break;
+                        case ConsoleKey.Spacebar:
+                            isPaused = !isPaused;
+                            if (isPaused)
+                            {
+                                Console.SetCursorPosition(0, 0);
+                                Console.WriteLine($"PAUSED — SPACE to resume — any key to stop");
+                            }
+                            else
+                            {
+                                Console.SetCursorPosition(0, 0);
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
                             }
                             break;
                         default:
@@ -148,8 +162,15 @@ static class Program
                 }
             }
 
-            time += 0.10;
-            Thread.Sleep(40);
+            if (!isPaused)
+            {
+                time += 0.10;
+                Thread.Sleep(40);
+            }
+            else
+            {
+                Thread.Sleep(50); // Reduce CPU usage while paused
+            }
         }
 
         try { Console.CursorVisible = true; }
