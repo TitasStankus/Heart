@@ -6,6 +6,13 @@ namespace HeartApp;
 
 static class Program
 {
+    enum ColorScheme
+    {
+        SolidRed,      // Always red (no cycling)
+        PhaseCycle,    // Cycles through red → green → blue
+        Gradient       // Colors based on position
+    }
+
     static bool InsideHeart(double x, double y)
     {
         double a = x * x + y * y - 1.0;
@@ -42,6 +49,18 @@ static class Program
         return ConsoleColor.Blue;
     }
 
+    // Get color based on position within the heart (for gradient scheme).
+    static ConsoleColor ColorAtPosition(double y)
+    {
+        // y range is approximately [-1, 1.3]
+        // Top bump (negative y) = red, center = yellow-ish, bottom point = blue-ish
+        if (y < -0.3) return ConsoleColor.Red;
+        if (y < 0) return ConsoleColor.DarkYellow;
+        if (y < 0.5) return ConsoleColor.Yellow;
+        if (y < 1.0) return ConsoleColor.Blue;
+        return ConsoleColor.Cyan;
+    }
+
     static int SafeWindowWidth()
     {
         try { return Console.WindowWidth; }
@@ -69,16 +88,12 @@ static class Program
 
     static string FillChar() => SupportsFullBlock() ? "\u2588" : "##";
 
-    // Safely check if a key is available (throws when input is redirected).
-    // Returns true if a key is pressed, false otherwise or if redirected.
     static bool IsKeyPressed()
     {
         try { return Console.KeyAvailable; }
         catch { return false; }
     }
 
-    // Read a key safely (throws when input is redirected).
-    // Returns the key, or a default ConsoleKeyInfo if redirected.
     static ConsoleKeyInfo ReadKeyNonRedirected()
     {
         try { return Console.ReadKey(true); }
@@ -95,8 +110,11 @@ static class Program
         catch { }
         Console.OutputEncoding = Encoding.UTF8;
 
+        // Start with SolidRed as default.
+        ColorScheme colorScheme = ColorScheme.SolidRed;
+
         // Print header once.
-        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ←→ change color, SPACE pause/resume — any key to stop");
         Thread.Sleep(700);
 
         double time = 0.0;
@@ -112,9 +130,9 @@ static class Program
         // Main animation loop - continues until any key is pressed.
         while (!shouldExit)
         {
-            if (!isPaused) DrawFrame(time, bpm, fill, headerRows);
+            if (!isPaused) DrawFrame(time, bpm, fill, headerRows, colorScheme);
 
-            // Check for keys to adjust BPM, pause, or exit.
+            // Check for keys to adjust BPM, pause, exit, or change color scheme.
             if (IsKeyPressed())
             {
                 var key = ReadKeyNonRedirected();
@@ -127,7 +145,7 @@ static class Program
                             {
                                 bpm = Math.Min(maxBpm, bpm + 5);
                                 Console.SetCursorPosition(0, 0);
-                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ←→ change color, SPACE pause/resume — any key to stop");
                                 Thread.Sleep(500); // Debounce
                             }
                             break;
@@ -136,9 +154,21 @@ static class Program
                             {
                                 bpm = Math.Max(minBpm, bpm - 5);
                                 Console.SetCursorPosition(0, 0);
-                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ←→ change color, SPACE pause/resume — any key to stop");
                                 Thread.Sleep(500); // Debounce
                             }
+                            break;
+                        case ConsoleKey.RightArrow:
+                            colorScheme = (ColorScheme)(((int)colorScheme + 1) % 3);
+                            Console.SetCursorPosition(0, 0);
+                            Console.WriteLine($"Pulsating Heart — {bpm} BPM — Color: {colorScheme} — SPACE pause/resume — any key to stop");
+                            Thread.Sleep(500); // Debounce
+                            break;
+                        case ConsoleKey.LeftArrow:
+                            colorScheme = (ColorScheme)(((int)colorScheme - 1 + 3) % 3);
+                            Console.SetCursorPosition(0, 0);
+                            Console.WriteLine($"Pulsating Heart — {bpm} BPM — Color: {colorScheme} — SPACE pause/resume — any key to stop");
+                            Thread.Sleep(500); // Debounce
                             break;
                         case ConsoleKey.Spacebar:
                             isPaused = !isPaused;
@@ -150,7 +180,7 @@ static class Program
                             else
                             {
                                 Console.SetCursorPosition(0, 0);
-                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — SPACE pause/resume — any key to stop");
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — Color: {colorScheme} — SPACE pause/resume — any key to stop");
                             }
                             break;
                         default:
@@ -158,7 +188,6 @@ static class Program
                             shouldExit = true;
                             break;
                     }
-                    // Arrow keys (even at boundary) don't exit - loop continues.
                 }
             }
 
@@ -179,7 +208,7 @@ static class Program
         Console.WriteLine("Thanks for watching!");
     }
 
-    static void DrawFrame(double time, double bpm, string fill, int headerRows)
+    static void DrawFrame(double time, double bpm, string fill, int headerRows, ColorScheme scheme)
     {
         int width = SafeWindowWidth();
         int height = SafeWindowHeight();
@@ -201,19 +230,54 @@ static class Program
             for (int col = 0; col < width; col++)
             {
                 double x = (col - centerX) * aspect / (width * verticalScale * pulse);
-                sb.Append(InsideHeart(x, y) ? fill : ' ');
+                if (InsideHeart(x, y))
+                {
+                    sb.Append(fill);
+                }
+                else
+                {
+                    sb.Append(' ');
+                }
             }
             sb.Append('\n');
         }
 
         try
         {
-            // Clear from cursor position to end of screen.
             Console.SetCursorPosition(0, headerRows);
             Console.Write("\x1b[J");       // Clear from current position to end of screen
-            Console.ForegroundColor = ColorAtPhase(phase);
-            Console.Write(sb.ToString());
-            Console.ResetColor();
+
+            switch (scheme)
+            {
+                case ColorScheme.SolidRed:
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.Write(sb.ToString());
+                    Console.ResetColor();
+                    break;
+                case ColorScheme.PhaseCycle:
+                    Console.ForegroundColor = ColorAtPhase(phase);
+                    Console.Write(sb.ToString());
+                    Console.ResetColor();
+                    break;
+                case ColorScheme.Gradient:
+                    // For gradient, we need to print character by character with different colors.
+                    // This is slower but creates the effect.
+                    Console.SetCursorPosition(0, headerRows);
+                    for (int row = 0; row < drawHeight; row++)
+                    {
+                        Console.Write("\x1b[J");
+                        double y = (drawHeight / 2.0 - row) / (drawHeight * verticalScale * pulse) + heartCenterY;
+                        for (int col = 0; col < width; col++)
+                        {
+                            double x = (col - centerX) * aspect / (width * verticalScale * pulse);
+                            Console.ForegroundColor = ColorAtPosition(y);
+                            Console.Write(InsideHeart(x, y) ? fill : ' ');
+                        }
+                        Console.ResetColor();
+                        Console.Write('\n');
+                    }
+                    break;
+            }
         }
         catch { }
     }
