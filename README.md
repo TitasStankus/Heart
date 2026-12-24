@@ -3,6 +3,8 @@
 A C# console app that draws a centered heart (using the classic heart curve
 equation) that beats in time with a realistic heartbeat rhythm.
 
+Created using Claude.
+
 ## Features
 
 - **Right-side up heart** using the implicit equation (x² + y² − 1)³ − x²y³ ≤ 0
@@ -46,25 +48,7 @@ Or just **double-click `run.bat`** to build and run.
 
 ## Screenshot (Solid Red — default)
 
-```
-Pulsating Heart — 60 BPM — ←→ change color, SPACE pause/resume — any key to stop
-
-                                                                                
-                                                                                
-                                                                                
-                                   ####       ####                                
-                              ################ ################                  
-                            ######################################                
-                            ######################################                
-                           ##########################################             
-                           ##########################################             
-                          ##############################################          
-                           ##############################                 
-                            ##########################                 
-                                 ##################                   
-                                   ##########                     
-                                     ##
-```
+<img width="535" height="482" alt="Heart" src="https://github.com/user-attachments/assets/5df18299-0b21-41d0-b4fa-8a00ef9e0c3d" />
 
 *The heart pulses larger then smaller over ~1 second in solid red. Press ←→ to see other color schemes.*
 
