@@ -105,12 +105,15 @@ static class Program
         // Reserve rows 0-1 for header, draw heart starting at row 2.
         const int headerRows = 2;
 
+        // Flag to know when to exit the loop.
+        bool shouldExit = false;
+
         // Main animation loop - continues until any key is pressed.
-        while (!IsKeyPressed())
+        while (!shouldExit)
         {
             DrawFrame(time, bpm, fill, headerRows);
 
-            // Check for arrow keys to adjust BPM.
+            // Check for arrow keys to adjust BPM or exit key.
             if (IsKeyPressed())
             {
                 var key = ReadKeyNonRedirected();
@@ -130,18 +133,16 @@ static class Program
                         Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
                         Thread.Sleep(500); // Debounce
                     }
+                    else
+                    {
+                        // Any other key stops the app.
+                        shouldExit = true;
+                    }
                 }
             }
 
             time += 0.10;
             Thread.Sleep(40);
-        }
-
-        // Consume the stopping key (any non-arrow key stops the app).
-        if (IsKeyPressed())
-        {
-            var key = ReadKeyNonRedirected();
-            // Key already consumed if it was an arrow key.
         }
 
         try { Console.CursorVisible = true; }
