@@ -18,7 +18,7 @@ static class Program
     static double PulseAt(double time, double bpm)
     {
         const double minPulse = 0.55; // smallest (contracted)
-        const double maxPulse = 0.80; // biggest (relaxed) — leaves headroom
+        const double maxPulse = 0.75; // biggest (relaxed) — smaller than 0.80 so the heart never hits the header line at row 0
         double period = 60.0 / bpm;   // seconds per beat
 
         double phase = (time % period) / period; // 0 .. 1 within a beat
@@ -66,7 +66,6 @@ static class Program
     {
         try
         {
-            // Quick capability check: write a block in a temp position.
             int oldX = Console.CursorLeft;
             int oldY = Console.CursorTop;
             Console.Write('\u2588');
@@ -97,8 +96,9 @@ static class Program
         catch { /* no real console */ }
         Console.OutputEncoding = Encoding.UTF8;
 
-        Console.WriteLine($"Pulsating Heart — {bpm} BPM — press any key to stop");
-        Thread.Sleep(700);
+        // Give user a moment to see the first frame.
+        // Header is printed by DrawFrame.
+        Thread.Sleep(100);
 
         double time = 0.0;
         string fill = FillChar();
@@ -148,11 +148,17 @@ static class Program
         const double verticalScale = 0.42;
         const double heartCenterY = 0.15;
 
-        var sb = new StringBuilder(width * (height + 1));
+        // Build heart for (height - 1) rows to leave room for the header.
+        // The center of the heart (in math space) should map to screen row 1.
+        var sb = new StringBuilder(width * height);
+        int drawHeight = height - 1;
 
-        for (int row = 0; row < height; row++)
+        for (int row = 0; row < drawHeight; row++)
         {
-            double y = (centerY - row) / (height * verticalScale * pulse) + heartCenterY;
+            // Map screen rows (1 to height-1) to math Y coordinates.
+            // Row 0 is reserved for header; heart starts at row 1.
+            // centerY is now relative to the available drawing area.
+            double y = (drawHeight / 2.0 - row) / (drawHeight * verticalScale * pulse) + heartCenterY;
             for (int col = 0; col < width; col++)
             {
                 double x = (col - centerX) * aspect / (width * verticalScale * pulse);
@@ -170,7 +176,11 @@ static class Program
 
         try
         {
-            Console.Write("\x1b[H");
+            // Position cursor at row 0, clear entire screen, re-print header,
+            // then draw heart starting at row 1.
+            Console.Write("\x1b[H");    // Cursor to row 0
+            Console.Write("\x1b[2J");   // Clear entire screen
+            Console.WriteLine($"Pulsating Heart — {bpm} BPM — press any key to stop");
             Console.ForegroundColor = ColorAtPhase(phase);
             Console.Write(sb.ToString());
             Console.ResetColor();

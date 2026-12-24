@@ -6,9 +6,10 @@ equation) that beats in time with a realistic heartbeat rhythm.
 ## Features
 
 - **Right-side up heart** using the implicit equation (x² + y² − 1)³ − x²y³ ≤ 0
-- **Realistic heartbeat pulse** – diastole (slow fill) → systole (quick snap) → pause
-- **Color cycling** – red → green → blue → red over each beat cycle
-- **Configurable BPM** – pass a value as an argument (default 60)
+- **Header stays visible** — the BPM and instructions never get overwritten
+- **Realistic heartbeat pulse** – diastole (slow fill 60%) → systole (quick snap 25%) → pause (15%)
+- **Color cycling** – red → green → blue → red over the beat cycle
+- **Configurable BPM** – `HeartApp.exe 80` runs at 80 BPM (default 60)
 - **ASCII fallback** – automatically uses `##` if Unicode full block isn't supported
 - **Self-centering** – the heart stays centered on any terminal size
 
@@ -35,22 +36,22 @@ Pulsating Heart — 60 BPM — press any key to stop
                                                                                 
                                                                                 
                                                                                 
-                                 ########     ########                          
-                               ################ ################                
-                              ######################################             
-                              ######################################             
-                             ##########################################        
-                             ##########################################        
-                            ##############################################       
+                                   ####       ####                                
+                                ################ ################                
+                              ######################################              
+                              ######################################              
+                             ##########################################             
+                             ##########################################             
+                            ##############################################          
                              ##############################                 
                               ##########################                 
-                                   ######################                  
-                                     ##############                      
-                                        ##
+                                 ##################                   
+                                   ##########                     
+                                     ##
 ```
 
 *The heart pulses larger then smaller over ~1 second, with colors cycling through
-red (diastole), green, and blue (systole).*
+red (diastole), green, and blue (systole). The header line stays visible at the top.*
 
 ## Recording a GIF
 
