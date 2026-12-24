@@ -119,25 +119,32 @@ static class Program
                 var key = ReadKeyNonRedirected();
                 if (key.Key != ConsoleKey.None)
                 {
-                    if (key.Key == ConsoleKey.UpArrow && bpm < maxBpm)
+                    switch (key.Key)
                     {
-                        bpm = Math.Min(maxBpm, bpm + 5);
-                        Console.SetCursorPosition(0, 0);
-                        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
-                        Thread.Sleep(500); // Debounce
+                        case ConsoleKey.UpArrow:
+                            if (bpm < maxBpm)
+                            {
+                                bpm = Math.Min(maxBpm, bpm + 5);
+                                Console.SetCursorPosition(0, 0);
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                                Thread.Sleep(500); // Debounce
+                            }
+                            break;
+                        case ConsoleKey.DownArrow:
+                            if (bpm > minBpm)
+                            {
+                                bpm = Math.Max(minBpm, bpm - 5);
+                                Console.SetCursorPosition(0, 0);
+                                Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
+                                Thread.Sleep(500); // Debounce
+                            }
+                            break;
+                        default:
+                            // Any other key stops the app.
+                            shouldExit = true;
+                            break;
                     }
-                    else if (key.Key == ConsoleKey.DownArrow && bpm > minBpm)
-                    {
-                        bpm = Math.Max(minBpm, bpm - 5);
-                        Console.SetCursorPosition(0, 0);
-                        Console.WriteLine($"Pulsating Heart — {bpm} BPM — ↑ to increase, ↓ to decrease — any key to stop");
-                        Thread.Sleep(500); // Debounce
-                    }
-                    else
-                    {
-                        // Any other key stops the app.
-                        shouldExit = true;
-                    }
+                    // Arrow keys (even at boundary) don't exit - loop continues.
                 }
             }
 
